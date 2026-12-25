@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>教务综合管理系统 - 高校在线教务原型</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 FontAwesome 图标库 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- 引入 Chart.js 用于成绩分布可视化 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 全局字体与平滑滚动 */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #f3f4f6;
+    }
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* 动画过渡 */
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .sidebar-transition {
+      transition: width 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased overflow-x-hidden">
+
+  <!-- 应用根容器 -->
+  <div id="app" class="flex h-screen overflow-hidden">
+
+    <!-- 移动端侧边栏遮罩 -->
+    <div id="mobileOverlay" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden" onclick="toggleMobileSidebar()"></div>
+
+    <!-- 左侧可折叠侧边栏 -->
+    <aside id="sidebar" class="sidebar-transition fixed lg:static inset-y-0 left-0 z-40 w-64 bg-brand-900 text-white flex flex-col shrink-0 -translate-x-full lg:translate-x-0 shadow-xl">
+      <!-- Logo 区域 -->
+      <div class="h-16 flex items-center justify-between px-4 border-b border-indigo-800/60 shrink-0">
+        <div class="flex items-center space-x-3 overflow-hidden">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-400 to-blue-600 flex items-center justify-center shrink-0 shadow-lg">
+            <i class="fa-solid fa-graduation-cap text-white text-lg"></i>
+          </div>
+          <div class="sidebar-text whitespace-nowrap">
+            <h1 class="font-bold text-base tracking-wide leading-tight">教务综合管理系统</h1>
+            <p class="text-[10px] text-indigo-300">Academic Affairs System</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebarCollapse()" class="hidden lg:flex w-7 h-7 rounded-lg hover:bg-indigo-800 items-center justify-center text-indigo-300 hover:text-white transition" title="折叠/展开侧边栏">
+          <i id="collapseIcon" class="fa-solid fa-chevron-left text-xs"></i>
+        </button>
+      </div>
+
+      <!-- 导航菜单 -->
+      <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1.5" id="sidebarNav">
+        <!-- 菜单项由 JS 动态渲染 -->
+      </nav>
+
+      <!-- 底部角色提示 -->
+      <div class="p-4 border-t border-indigo-800/60 shrink-0 sidebar-text">
+        <div class="bg-indigo-950/70 rounded-xl p-3 border border-indigo-800/50">
+          <div class="flex items-center space-x-2 text-xs text-indigo-200 mb-1">
+            <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+            <span id="sidebarRoleLabel">当前身份：学生端</span>
+          </div>
+          <p class="text-[11px] text-indigo-300/80 leading-relaxed">2026-2027学年 教学服务平台 v3.2</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主内容区 -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+
+      <!-- 顶部导航栏 -->
+      <header class="h-16 bg-white border-b border-slate-200/80 flex items-center justify-between px-4 lg:px-6 shrink-0 z-20 shadow-sm">
+        <div class="flex items-center space-x-3 lg:space-x-4 min-w-0">
+          <!-- 移动端菜单按钮 -->
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition">
+            <i class="fa-solid fa-bars text-lg"></i>
+          </button>
+
+          <!-- 当前学期切换下拉框 -->
+          <div class="hidden sm:flex items-center bg-slate-100 hover:bg-slate-200/70 transition rounded-xl px-3 py-1.5 border border-slate-200">
+            <i class="fa-regular fa-calendar text-brand-600 mr-2 text-sm"></i>
+            <select id="termSelect" onchange="handleTermChange(this.value)" class="bg-transparent text-xs lg:text-sm font-medium text-slate-700 focus:outline-none cursor-pointer">
+              <option value="2026-2027-1">2026-2027学年 第一学期</option>
+              <option value="2025-2026-2">2025-2026学年 第二学期</option>
+              <option value="2025-2026-1">2025-2026学年 第一学期</option>
+            </select>
+          </div>
+
+          <!-- 全局搜索框 -->
+          <div class="hidden md:flex items-center relative w-56 lg:w-72">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-xs"></i>
+            <input type="text" id="globalSearch" oninput="handleGlobalSearch(this.value)" placeholder="搜索课程、通知、教师..." class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition" />
+          </div>
+        </div>
+
+        <!-- 右侧操作区 -->
+        <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+          <!-- 角色切换按钮 -->
+          <button onclick="toggleRole()" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-50 text-brand-700 hover:bg-indigo-100 border border-indigo-200/80 transition" title="点击切换身份视角">
+            <i class="fa-solid fa-repeat text-[11px]"></i>
+            <span id="roleSwitchText">切换至教师/管理员端</span>
+          </button>
+
+          <!-- 通知图标 -->
+          <div class="relative">
+            <button onclick="toggleNotificationPopover(event)" class="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 transition relative">
+              <i class="fa-regular fa-bell"></i>
+              <span id="unreadBadge" class="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white">3</span>
+            </button>
+            <!-- 通知弹出列表 -->
+            <div id="notifPopover" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 overflow-hidden fade-in">
+              <div class="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                <span class="font-semibold text-sm text-slate-800">最新消息通知</span>
+                <button onclick="markAllRead()" class="text-xs text-brand-600 hover:text-brand-700 font-medium">全部已读</button>
+              </div>
+              <div id="notifPopoverList" class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                <!-- 动态渲染 -->
+              </div>
+              <div class="p-2.5 bg-slate-50 border-t border-slate-100 text-center">
+                <button onclick="switchModule('notices'); toggleNotificationPopover()" class="text-xs text-brand-600 hover:underline font-medium">查看全部公告 →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 用户头像与信息 -->
+          <div class="flex items-center space-x-2.5 pl-2 border-l border-slate-200">
+            <div id="userAvatar" class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-800 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+              林
+            </div>
+            <div class="hidden sm:block leading-tight">
+              <div id="userName" class="text-sm font-semibold text-slate-800">林致远</div>
+              <div id="userMeta" class="text-[11px] text-slate-500">计算机学院 · 2024级</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 主视图内容滚动区 -->
+      <main id="mainContent" class="flex-1 overflow-y-auto p-4 lg:p-6">
+        <!-- 各模块内容由 JS 动态渲染 -->
+      </main>
+    </div>
+  </div>
+
+  <!-- 通用弹窗 Modal -->
+  <div id="modalBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4" onclick="closeModal(event)">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden fade-in" onclick="event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <h3 id="modalTitle" class="font-bold text-lg text-slate-800">弹窗标题</h3>
+        <button onclick="forceCloseModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500 transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-6 overflow-y-auto flex-1">
+        <!-- 内容动态注入 -->
+      </div>
+      <div id="modalFooter" class="px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex justify-end space-x-2">
+        <!-- 按钮动态注入 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示容器 -->
+  <div id="toastContainer" class="fixed top-20 right-5 z-[60] flex flex-col space-y-2.5 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 全局状态与模拟数据
+    // =========================================================================
+    const state = {
+      currentModule: 'dashboard',
+      currentRole: 'student', // 'student' | 'admin'
+      currentTerm: '2026-2027-1',
+      sidebarCollapsed: false,
+      currentWeek: 8,
+      unreadNotifs: 3,
+      // 选课筛选条件
+      courseFilter: {
+        type: '全部',
+        college: '全部',
+        keyword: ''
+      },
+      // 成绩查询筛选
+      gradeTermFilter: '全部',
+      // 考务/教室标签页
+      examTab: 'exams', // 'exams' | 'classrooms'
+      classroomFilter: {
+        building: '全部',
+        period: '第3-4节'
+      },
+      // 公告分类筛选
+      noticeCategory: '全部',
+      // 已选课程 ID 列表（联动课表与选课中心）
+      enrolledCourseIds: ['CS201', 'CS204', 'MATH102', 'GE105'],
+      // 所有可选课程数据库
+      courses: [
+        {
+          id: 'CS201', code: 'CS201', name: '数据结构与算法', teacher: '王明教授', college: '计算机学院',
+          type: '必修', credits: 4.0, day: 1, startPeriod: 1, endPeriod: 2, location: '笃学楼 A201',
+          weeks: '1-16周', capacity: 80, enrolled: 76, color: 'bg-indigo-100 border-indigo-300 text-indigo-900',
+          desc: '讲授线性表、树、图等经典数据结构及排序、查找、动态规划等核心算法设计与分析。'
+        },
+        {
+          id: 'CS204', code: 'CS204', name: '操作系统原理', teacher: '李华副教授', college: '计算机学院',
+          type: '必修', credits: 3.5, day: 2, startPeriod: 3, endPeriod: 4, location: '致远楼 B305',
+          weeks: '1-16周', capacity: 60, enrolled: 52, color: 'bg-blue-100 border-blue-300 text-blue-900',
+          desc: '深入剖析进程管理、内存分配、文件系统与设备驱动等现代操作系统核心机制。'
+        },
+        {
+          id: 'MATH102', code: 'MATH102', name: '概率论与数理统计', teacher: '张伟教授', college: '理学院',
+          type: '必修', credits: 3.0, day: 3, startPeriod: 1, endPeriod: 2, location: '博理楼 C102',
+          weeks: '1-16周', capacity: 120, enrolled: 108, color: 'bg-emerald-100 border-emerald-300 text-emerald-900',
+          desc: '研究随机现象的统计规律，包括随机变量、分布函数、参数估计与假设检验。'
+        },
+        {
+          id: 'GE105', code: 'GE105', name: '人工智能导论', teacher: '陈思研究员', college: '人工智能学院',
+          type: '通识', credits: 2.0, day: 4, startPeriod: 5, endPeriod: 6, location: '明德楼 108',
+          weeks: '1-12周', capacity: 100, enrolled: 91, color: 'bg-amber-100 border-amber-300 text-amber-900',
+          desc: '面向全校学生的通识核心课，涵盖机器学习、大语言模型与AI伦理前沿。'
+        },
+        {
+          id: 'CS308', code: 'CS308', name: 'Web前端工程化', teacher: '赵敏讲师', college: '计算机学院',
+          type: '选修', credits: 2.5, day: 2, startPeriod: 7, endPeriod: 8, location: '信息实验楼 402',
+          weeks: '1-16周', capacity: 45, enrolled: 32, color: 'bg-purple-100 border-purple-300 text-purple-900',
+          desc: '现代前端框架、组件化开发、构建工具链与性能优化实战。'
+        },
+        {
+          id: 'CS312', code: 'CS312', name: '计算机网络', teacher: '刘洋教授', college: '计算机学院',
+          type: '必修', credits: 3.5, day: 5, startPeriod: 3, endPeriod: 4, location: '笃学楼 A304',
+          weeks: '1-16周', capacity: 70, enrolled: 68, color: 'bg-cyan-100 border-cyan-300 text-cyan-900',
+          desc: '全面解析 TCP/IP 协议栈、路由算法、网络安全及HTTP/3等最新协议。'
+        },
+        {
+          id: 'ECON201', code: 'ECON201', name: '数字经济学基础', teacher: '周琳副教授', college: '经济管理学院',
+          type: '选修', credits: 2.0, day: 1, startPeriod: 5, endPeriod: 6, location: '文管楼 210',
+          weeks: '1-14周', capacity: 60, enrolled: 41, color: 'bg-rose-100 border-rose-300 text-rose-900',
+          desc: '探讨平台经济、数据要素定价、区块链与数字金融发展规律。'
+        },
+        {
+          id: 'GE208', code: 'GE208', name: '西方艺术史鉴赏', teacher: '孙晓雯讲师', college: '人文学院',
+          type: '通识', credits: 1.5, day: 3, startPeriod: 9, endPeriod: 10, location: '艺术中心 阶梯教室',
+          weeks: '1-12周', capacity: 150, enrolled: 89, color: 'bg-pink-100 border-pink-300 text-pink-900',
+          desc: '从文艺复兴到现代派，领略经典绘画、雕塑与建筑艺术魅力。'
+        }
+      ],
+      // 成绩单数据
+      grades: [
+        { term: '2025-2026-2', name: '高等数学(下)', credits: 5.0, score: 92, gpa: 4.0, type: '必修' },
+        { term: '2025-2026-2', name: '大学物理(上)', credits: 4.0, score: 86, gpa: 3.7, type: '必修' },
+        { term: '2025-2026-2', name: '面向对象程序设计', credits: 3.5, score: 95, gpa: 4.0, type: '必修' },
+        { term: '2025-2026-2', name: '大学英语(二)', credits: 2.0, score: 84, gpa: 3.3, type: '通识' },
+        { term: '2025-2026-1', name: '高等数学(上)', credits: 5.0, score: 89, gpa: 3.7, type: '必修' },
+        { term: '2025-2026-1', name: 'C语言程序设计', credits: 4.0, score: 94, gpa: 4.0, type: '必修' },
+        { term: '2025-2026-1', name: '线性代数', credits: 3.0, score: 82, gpa: 3.3, type: '必修' },
+        { term: '2025-2026-1', name: '中国近现代史纲要', credits: 3.0, score: 90, gpa: 4.0, type: '通识' }
+      ],
+      // 考试安排
+      exams: [
+        { course: '数据结构与算法', date: '2027-01-08', time: '09:00 - 11:00', room: '笃学楼 A201', seat: '18号', mode: '闭卷' },
+        { course: '操作系统原理', date: '2027-01-11', time: '14:00 - 16:00', room: '致远楼 B305', seat: '32号', mode: '闭卷' },
+        { course: '概率论与数理统计', date: '2027-01-14', time: '09:00 - 11:00', room: '博理楼 C102', seat: '05号', mode: '闭卷' },
+        { course: '人工智能导论', date: '2027-01-16', time: '19:00 - 20:30', room: '明德楼 108', seat: '44号', mode: '开卷/上机' }
+      ],
+      // 空教室数据
+      classrooms: [
+        { building: '笃学楼', room: 'A105', seats: 120, equipment: '多媒体/录播', status: '空闲' },
+        { building: '笃学楼', room: 'A208', seats: 60, equipment: '智慧黑板', status: '空闲' },
+        { building: '致远楼', room: 'B201', seats: 90, equipment: '多媒体', status: '空闲' },
+        { building: '致远楼', room: 'B403', seats: 40, equipment: '研讨型桌椅', status: '空闲' },
+        { building: '博理楼', room: 'C204', seats: 150, equipment: '双投影', status: '空闲' },
+        { building: '明德楼', room: '102', seats: 80, equipment: '多媒体', status: '空闲' }
+      ],
+      // 通知公告
+      notices: [
+        {
+          id: 1, category: '选课动态', title: '关于2026-2027学年第一学期补退选的通知', date: '2026-12-22', author: '教务处运行科', read: false,
+          content: '各位同学：本学期第二轮课程补退选将于2026年12月28日09:00正式开放，至12月30日17:00结束。请大家提前在“选课中心”核对个人课表，合理安排学分。如遇容量已满课程，可提交选课申请由任课教师审核。'
+        },
+        {
+          id: 2, category: '考试安排', title: '2026-2027学年秋季学期期末考试日程公布', date: '2026-12-20', author: '教务处考务科', read: false,
+          content: '本学期期末集中考试周定于2027年1月6日至1月18日进行。请各位考生登录系统“教室/考务安排”模块查询个人具体考场及座位号，务必携带学生证或身份证提前15分钟入场。'
+        },
+        {
+          id: 3, category: '教学通知', title: '关于开展2026年度本科生课堂教学质量评价的通知', date: '2026-12-18', author: '教学质量评估中心', read: false,
+          content: '为进一步提升本科教学质量，学校定于即日起开展学生评教工作。每位同学需完成本学期所有已修课程的匿名评价，评价结果将作为教师年度考核与教学奖励的重要依据。'
+        },
+        {
+          id: 4, category: '教学通知', title: '2027年春季学期辅修专业报名启动通知', date: '2026-12-10', author: '教务处学籍科', read: true,
+          content: '面向2024级、2025级全日制本科生开放计算机科学与技术、金融学、法学等6个辅修专业报名。有意向的同学可在“学籍管理-异动申请”中提交在线申请。'
+        }
+      ]
+    };
+
+    const menuItems = [
+      { id: 'dashboard', label: '教务工作台', icon: 'fa-house' },
+      { id: 'courses', label: '选课中心', icon: 'fa-layer-group' },
+      { id: 'schedule', label: '我的课表', icon: 'fa-calendar-days' },
+      { id: 'grades', label: '成绩查询', icon: 'fa-chart-column', adminLabel: '成绩录入与统计' },
+      { id: 'profile', label: '学籍管理', icon: 'fa-id-card' },
+      { id: 'exams', label: '教室/考务安排', icon: 'fa-building-columns' },
+      { id: 'notices', label: '通知公告', icon: 'fa-bullhorn' }
+    ];
+
+    let gradeChartInstance = null;
+
+    // =========================================================================
+    // 2. 初始化与公共交互函数
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSidebar();
+      renderNotificationPopover();
+      renderModule();
+    });
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      nav.innerHTML = menuItems.map(item => {
+        const isActive = state.currentModule === item.id;
+        const label = (state.currentRole === 'admin' && item.adminLabel) ? item.adminLabel : item.label;
+        return `
+          <button onclick="switchModule('${item.id}')" class="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+            isActive
+              ? 'bg-brand-600 text-white shadow-md shadow-indigo-950/30'
+              : 'text-indigo-200 hover:bg-indigo-800/60 hover:text-white'
+          }" title="${label}">
+            <i class="fa-solid ${item.icon} w-5 text-center text-base shrink-0"></i>
+            <span class="sidebar-text whitespace-nowrap">${label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function switchModule(moduleId) {
+      state.currentModule = moduleId;
+      renderSidebar();
+      renderModule();
+      // 移动端自动收起侧边栏
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('mobileOverlay');
+      if (window.innerWidth < 1024) {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function toggleSidebarCollapse() {
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      const sidebar = document.getElementById('sidebar');
+      const icon = document.getElementById('collapseIcon');
+      const texts = document.querySelectorAll('.sidebar-text');
+      if (state.sidebarCollapsed) {
+        sidebar.classList.remove('w-64');
+        sidebar.classList.add('w-20');
+        icon.classList.replace('fa-chevron-left', 'fa-chevron-right');
+        texts.forEach(el => el.classList.add('hidden'));
+      } else {
+        sidebar.classList.remove('w-20');
+        sidebar.classList.add('w-64');
+        icon.classList.replace('fa-chevron-right', 'fa-chevron-left');
+        texts.forEach(el => el.classList.remove('hidden'));
+      }
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('mobileOverlay');
+      sidebar.classList.toggle('-translate-x-full');
+      overlay.classList.toggle('hidden');
+    }
+
+    function toggleRole() {
+      state.currentRole = state.currentRole === 'student' ? 'admin' : 'student';
+      const isStudent = state.currentRole === 'student';
+      document.getElementById('roleSwitchText').textContent = isStudent ? '切换至教师/管理员端' : '切换至学生端';
+      document.getElementById('sidebarRoleLabel').textContent = isStudent ? '当前身份：学生端' : '当前身份：教师/教务端';
+      document.getElementById('userName').textContent = isStudent ? '林致远' : '王明（教务）';
+      document.getElementById('userMeta').textContent = isStudent ? '计算机学院 · 2024级' : '教务处 · 教授/管理员';
+      document.getElementById('userAvatar').textContent = isStudent ? '林' : '王';
+      renderSidebar();
+      renderModule();
+      showToast(isStudent ? '已切换至【学生端】视角' : '已切换至【教师/教务管理员端】视角', 'info');
+    }
+
+    function handleTermChange(val) {
+      state.currentTerm = val;
+      showToast(`已切换学期至：${val}`, 'info');
+      renderModule();
+    }
+
+    function handleGlobalSearch(val) {
+      if (val.trim().length > 0 && state.currentModule !== 'courses') {
+        state.courseFilter.keyword = val;
+        switchModule('courses');
+      } else {
+        state.courseFilter.keyword = val;
+        if (state.currentModule === 'courses') renderModule();
+      }
+    }
+
+    // =========================================================================
+    // 3. Toast 通知与弹窗管理
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-rose-600 text-white border-rose-700',
+        info: 'bg-slate-800 text-white border-slate-900',
+        warning: 'bg-amber-500 text-white border-amber-600'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-xmark',
+        info: 'fa-circle-info',
+        warning: 'fa-triangle-exclamation'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center space-x-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium fade-in ${colors[type]}`;
+      el.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function openModal(title, bodyHtml, footerHtml = '') {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      document.getElementById('modalFooter').innerHTML = footerHtml || `<button onclick="forceCloseModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium transition">关闭</button>`;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    function closeModal(e) {
+      if (e.target.id === 'modalBackdrop') forceCloseModal();
+    }
+
+    function forceCloseModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    // 顶部通知下拉
+    function toggleNotificationPopover(e) {
+      if (e) e.stopPropagation();
+      document.getElementById('notifPopover').classList.toggle('hidden');
+    }
+    document.addEventListener('click', () => {
+      document.getElementById('notifPopover').classList.add('hidden');
+    });
+
+    function renderNotificationPopover() {
+      const unreadCount = state.notices.filter(n => !n.read).length;
+      const badge = document.getElementById('unreadBadge');
+      badge.textContent = unreadCount;
+      badge.classList.toggle('hidden', unreadCount === 0);
+
+      const list = document.getElementById('notifPopoverList');
+      list.innerHTML = state.notices.slice(0, 4).map(n => `
+        <div onclick="viewNoticeDetail(${n.id})" class="p-3.5 hover:bg-slate-50 cursor-pointer transition flex items-start space-x-2.5">
+          <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${n.read ? 'bg-slate-200' : 'bg-rose-500'}"></span>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-slate-800 truncate">${n.title}</p>
+            <p class="text-[11px] text-slate-400 mt-1">${n.date} · ${n.category}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function markAllRead() {
+      state.notices.forEach(n => n.read = true);
+      renderNotificationPopover();
+      showToast('已将全部消息标记为已读', 'success');
+    }
+
+    // =========================================================================
+    // 4. 主视图路由渲染
+    // =========================================================================
+    function renderModule() {
+      const container = document.getElementById('mainContent');
+      switch (state.currentModule) {
+        case 'dashboard': container.innerHTML = renderDashboard(); break;
+        case 'courses': container.innerHTML = renderCourses(); break;
+        case 'schedule': container.innerHTML = renderSchedule(); break;
+        case 'grades':
+          container.innerHTML = renderGrades();
+          setTimeout(initGradeChart, 50);
+          break;
+        case 'profile': container.innerHTML = renderProfile(); break;
+        case 'exams': container.innerHTML = renderExams(); break;
+        case 'notices': container.innerHTML = renderNotices(); break;
+      }
+    }
+
+    // ---------- 模块 1: 教务工作台 ----------
+    function renderDashboard() {
+      const enrolledCourses = state.courses.filter(c => state.enrolledCourseIds.includes(c.id));
+      const totalCreditsThisTerm = enrolledCourses.reduce((sum, c) => sum + c.credits, 0).toFixed(1);
+      const isAdmin = state.currentRole === 'admin';
+
+      return `
+        <div class="space-y-6 fade-in">
+          <!-- 欢迎横幅 -->
+          <div class="bg-gradient-to-r from-brand-900 via-brand-800 to-indigo-700 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+            <div class="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4"></div>
+            <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <div class="inline-flex items-center px-2.5 py-1 rounded-full bg-white/15 text-indigo-100 text-xs font-medium mb-3">
+                  <i class="fa-solid fa-sparkles mr-1.5 text-amber-300"></i> 2026-2027学年 第1学期 · 第${state.currentWeek}教学周
+                </div>
+                <h2 class="text-2xl font-bold mb-1">${isAdmin ? '欢迎回来，王明教授！' : '早安，林致远同学！'}</h2>
+                <p class="text-indigo-200 text-sm">${isAdmin ? '本学期您共有 3 门授课任务，2 份教学异动审批待处理。' : `本学期已选 ${enrolledCourses.length} 门课程，共计 ${totalCreditsThisTerm} 学分，距离期末考试还有 15 天。`}</p>
+              </div>
+              <div class="flex space-x-2.5 shrink-0">
+                <button onclick="switchModule('courses')" class="px-4 py-2 bg-white text-brand-800 hover:bg-indigo-50 rounded-xl text-sm font-semibold shadow-sm transition">
+                  <i class="fa-solid fa-plus mr-1.5"></i> ${isAdmin ? '课程管理' : '前往选课'}
+                </button>
+                <button onclick="switchModule('schedule')" class="px-4 py-2 bg-indigo-600/80 hover:bg-indigo-600 border border-indigo-400/50 text-white rounded-xl text-sm font-semibold transition">
+                  查看课表
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 关键统计卡片 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500">${isAdmin ? '全校在籍学生' : '已修总学分'}</span>
+                <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fa-solid fa-book-open"></i></div>
+              </div>
+              <div class="text-2xl font-bold text-slate-800">${isAdmin ? '18,420' : '84.5'} <span class="text-xs font-normal text-slate-400">${isAdmin ? '人' : '/ 145 学分'}</span></div>
+              <div class="mt-2 text-xs text-emerald-600 font-medium"><i class="fa-solid fa-arrow-trend-up mr-1"></i>进度良好</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500">${isAdmin ? '本学期开课总数' : '当前平均绩点 (GPA)'}</span>
+                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-brand-600 flex items-center justify-center"><i class="fa-solid fa-award"></i></div>
+              </div>
+              <div class="text-2xl font-bold text-slate-800">${isAdmin ? '1,248' : '3.82'} <span class="text-xs font-normal text-slate-400">${isAdmin ? '门次' : '/ 4.00'}</span></div>
+              <div class="mt-2 text-xs text-brand-600 font-medium">${isAdmin ? '较上学期 +4.2%' : '专业排名前 12%'}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500">本学期已选课程</span>
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-calendar-check"></i></div>
+              </div>
+              <div class="text-2xl font-bold text-slate-800">${enrolledCourses.length} <span class="text-xs font-normal text-slate-400">门 (${totalCreditsThisTerm} 学分)</span></div>
+              <div class="mt-2 text-xs text-slate-500">联动选课中心实时更新</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500">待办事项</span>
+                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-bell"></i></div>
+              </div>
+              <div class="text-2xl font-bold text-slate-800">3 <span class="text-xs font-normal text-slate-400">项待处理</span></div>
+              <div class="mt-2 text-xs text-amber-600 font-medium">包含期末评教与补退选</div>
+            </div>
+          </div>
+
+          <!-- 下半部分网格：今日课程时间轴 + 快捷入口与通知 -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 今日课程时间轴 -->
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+              <div class="flex items-center justify-between mb-5">
+                <h3 class="font-bold text-slate-800 flex items-center"><i class="fa-regular fa-clock text-brand-600 mr-2"></i>今日课程日程（周四）</h3>
+                <button onclick="switchModule('schedule')" class="text-xs text-brand-600 hover:underline font-medium">完整课表 →</button>
+              </div>
+              <div class="space-y-4">
+                <div class="flex items-start space-x-4 p-4 rounded-xl bg-slate-50 border border-slate-100 hover:border-indigo-200 transition">
+                  <div class="text-center w-16 shrink-0">
+                    <div class="text-sm font-bold text-brand-700">08:00</div>
+                    <div class="text-xs text-slate-400">09:35</div>
+                  </div>
+                  <div class="w-1 h-12 rounded-full bg-indigo-500 shrink-0"></div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between">
+                      <h4 class="font-semibold text-slate-800 truncate">数据结构与算法</h4>
+                      <span class="px-2 py-0.5 text-[11px] rounded-full bg-emerald-100 text-emerald-700 font-medium">已结束</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-location-dot mr-1"></i>笃学楼 A201 · 王明教授</p>
+                  </div>
+                </div>
+                <div class="flex items-start space-x-4 p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 transition">
+                  <div class="text-center w-16 shrink-0">
+                    <div class="text-sm font-bold text-brand-700">14:00</div>
+                    <div class="text-xs text-slate-400">15:35</div>
+                  </div>
+                  <div class="w-1 h-12 rounded-full bg-brand-600 shrink-0"></div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between">
+                      <h4 class="font-semibold text-brand-900 truncate">人工智能导论</h4>
+                      <span class="px-2 py-0.5 text-[11px] rounded-full bg-brand-600 text-white font-medium">即将开始</span>
+                    </div>
+                    <p class="text-xs text-brand-700/80 mt-1"><i class="fa-solid fa-location-dot mr-1"></i>明德楼 108 · 陈思研究员</p>
+                  </div>
+                </div>
+                <div class="flex items-start space-x-4 p-4 rounded-xl bg-slate-50 border border-slate-100 hover:border-indigo-200 transition">
+                  <div class="text-center w-16 shrink-0">
+                    <div class="text-sm font-bold text-slate-600">18:30</div>
+                    <div class="text-xs text-slate-400">20:05</div>
+                  </div>
+                  <div class="w-1 h-12 rounded-full bg-slate-300 shrink-0"></div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between">
+                      <h4 class="font-semibold text-slate-700 truncate">算法竞赛研讨班（可选）</h4>
+                      <span class="px-2 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-600 font-medium">未开始</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-location-dot mr-1"></i>信息实验楼 402 · 助教团队</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 右侧：快捷入口 + 最新通知 -->
+            <div class="space-y-6">
+              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+                <h3 class="font-bold text-slate-800 mb-4 text-sm">常用快捷入口</h3>
+                <div class="grid grid-cols-3 gap-3">
+                  ${[
+                    { label: '选课中心', icon: 'fa-cart-plus', color: 'text-indigo-600 bg-indigo-50', mod: 'courses' },
+                    { label: '成绩查询', icon: 'fa-file-invoice', color: 'text-emerald-600 bg-emerald-50', mod: 'grades' },
+                    { label: '空教室', icon: 'fa-door-open', color: 'text-blue-600 bg-blue-50', mod: 'exams' },
+                    { label: '考试安排', icon: 'fa-pen-to-square', color: 'text-amber-600 bg-amber-50', mod: 'exams' },
+                    { label: '学籍异动', icon: 'fa-user-gear', color: 'text-rose-600 bg-rose-50', mod: 'profile' },
+                    { label: '通知公告', icon: 'fa-bullhorn', color: 'text-purple-600 bg-purple-50', mod: 'notices' }
+                  ].map(q => `
+                    <button onclick="switchModule('${q.mod}')" class="flex flex-col items-center justify-center p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition">
+                      <div class="w-10 h-10 rounded-xl ${q.color} flex items-center justify-center mb-1.5"><i class="fa-solid ${q.icon}"></i></div>
+                      <span class="text-xs font-medium text-slate-700">${q.label}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="font-bold text-slate-800 text-sm">最新教务通知</h3>
+                  <button onclick="switchModule('notices')" class="text-xs text-brand-600 hover:underline">更多</button>
+                </div>
+                <div class="divide-y divide-slate-100">
+                  ${state.notices.slice(0, 3).map(n => `
+                    <div onclick="viewNoticeDetail(${n.id})" class="py-2.5 cursor-pointer group">
+                      <p class="text-xs font-medium text-slate-700 group-hover:text-brand-600 transition line-clamp-1">${n.title}</p>
+                      <span class="text-[11px] text-slate-400">${n.date}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------- 模块 2: 选课中心 ----------
+    function renderCourses() {
+      const { type, college, keyword } = state.courseFilter;
+      const filtered = state.courses.filter(c => {
+        const matchType = type === '全部' || c.type === type;
+        const matchCol = college === '全部' || c.college === college;
+        const matchKw = !keyword || c.name.includes(keyword) || c.teacher.includes(keyword) || c.code.toLowerCase().includes(keyword.toLowerCase());
+        return matchType && matchCol && matchKw;
+      });
+      const colleges = ['全部', ...new Set(state.courses.map(c => c.college))];
+
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-slate-800">选课中心</h2>
+              <p class="text-xs text-slate-500 mt-0.5">当前已选 <strong class="text-brand-600">${state.enrolledCourseIds.length}</strong> 门课程，点击“选课”或“退课”实时同步至“我的课表”。</p>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button onclick="switchModule('schedule')" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">
+                <i class="fa-solid fa-calendar-days mr-1.5"></i>查看已选课表
+              </button>
+            </div>
+          </div>
+
+          <!-- 筛选工具栏 -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-wrap gap-3 items-center">
+            <div class="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl">
+              ${['全部', '必修', '选修', '通识'].map(t => `
+                <button onclick="setCourseFilter('type', '${t}')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ${type === t ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">${t}</button>
+              `).join('')}
+            </div>
+            <select onchange="setCourseFilter('college', this.value)" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 focus:outline-none focus:border-brand-500">
+              ${colleges.map(col => `<option value="${col}" ${college === col ? 'selected' : ''}>${col === '全部' ? '所有开课学院' : col}</option>`).join('')}
+            </select>
+            <div class="relative flex-1 min-w-[200px]">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+              <input type="text" value="${keyword}" oninput="setCourseFilter('keyword', this.value)" placeholder="输入课程代码、名称或教师..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-brand-500" />
+            </div>
+          </div>
+
+          <!-- 课程列表表格 -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200/80 text-xs font-semibold text-slate-600">
+                    <th class="px-5 py-3.5">课程代码 / 名称</th>
+                    <th class="px-4 py-3.5">性质</th>
+                    <th class="px-4 py-3.5">教师</th>
+                    <th class="px-4 py-3.5">学分</th>
+                    <th class="px-4 py-3.5">上课时间与地点</th>
+                    <th class="px-4 py-3.5 w-40">选课余量</th>
+                    <th class="px-5 py-3.5 text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-sm">
+                  ${filtered.length === 0 ? `<tr><td colspan="7" class="text-center py-10 text-slate-400 text-sm">未找到符合条件的课程</td></tr>` : filtered.map(c => {
+                    const isEnrolled = state.enrolledCourseIds.includes(c.id);
+                    const pct = Math.min(100, Math.round((c.enrolled / c.capacity) * 100));
+                    const remain = c.capacity - c.enrolled;
+                    const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+                    const badgeStyle = c.type === '必修' ? 'bg-indigo-50 text-indigo-700' : c.type === '选修' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700';
+                    return `
+                      <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-5 py-4">
+                          <div class="font-semibold text-slate-800">${c.name}</div>
+                          <div class="text-xs text-slate-400">${c.code} · ${c.college}</div>
+                        </td>
+                        <td class="px-4 py-4">
+                          <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${badgeStyle}">${c.type}</span>
+                        </td>
+                        <td class="px-4 py-4 text-slate-700 text-xs">${c.teacher}</td>
+                        <td class="px-4 py-4 font-semibold text-slate-800 text-xs">${c.credits.toFixed(1)}</td>
+                        <td class="px-4 py-4 text-xs text-slate-600">
+                          <div>${dayNames[c.day]} 第${c.startPeriod}-${c.endPeriod}节</div>
+                          <div class="text-slate-400">${c.location}</div>
+                        </td>
+                        <td class="px-4 py-4">
+                          <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-500">已选 ${c.enrolled}/${c.capacity}</span>
+                            <span class="font-semibold ${remain <= 5 ? 'text-rose-600' : 'text-emerald-600'}">余 ${remain}</span>
+                          </div>
+                          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full ${pct >= 90 ? 'bg-rose-500' : 'bg-brand-600'}" style="width: ${pct}%"></div>
+                          </div>
+                        </td>
+                        <td class="px-5 py-4 text-right">
+                          ${isEnrolled
+                            ? `<button onclick="toggleEnroll('${c.id}')" class="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition">退课</button>`
+                            : `<button onclick="toggleEnroll('${c.id}')" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">选课</button>`
+                          }
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setCourseFilter(key, val) {
+      state.courseFilter[key] = val;
+      renderModule();
+    }
+
+    function toggleEnroll(courseId) {
+      const course = state.courses.find(c => c.id === courseId);
+      const idx = state.enrolledCourseIds.indexOf(courseId);
+      if (idx > -1) {
+        state.enrolledCourseIds.splice(idx, 1);
+        course.enrolled = Math.max(0, course.enrolled - 1);
+        showToast(`已成功退选《${course.name}》，课表已同步更新`, 'warning');
+      } else {
+        if (course.enrolled >= course.capacity) {
+          showToast(`《${course.name}》名额已满`, 'error');
+          return;
+        }
+        state.enrolledCourseIds.push(courseId);
+        course.enrolled += 1;
+        showToast(`成功选修《${course.name}》！已自动加入课表`, 'success');
+      }
+      renderModule();
+    }
+
+    // ---------- 模块 3: 我的课表 ----------
+    function renderSchedule() {
+      const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+      const periods = [
+        { p: 1, time: '08:00' }, { p: 2, time: '08:50' },
+        { p: 3, time: '10:00' }, { p: 4, time: '10:50' },
+        { p: 5, time: '14:00' }, { p: 6, time: '14:50' },
+        { p: 7, time: '16:00' }, { p: 8, time: '16:50' },
+        { p: 9, time: '18:30' }, { p: 10, time: '19:20' }
+      ];
+      const enrolled = state.courses.filter(c => state.enrolledCourseIds.includes(c.id));
+
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-slate-800">我的课表</h2>
+              <p class="text-xs text-slate-500 mt-0.5">点击任意课程块可查看详细信息、上课周次与课程简介。</p>
+            </div>
+            <div class="flex items-center space-x-2">
+              <select onchange="state.currentWeek = Number(this.value); renderModule();" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 shadow-sm focus:outline-none focus:border-brand-500">
+                ${Array.from({ length: 18 }, (_, i) => i + 1).map(w => `<option value="${w}" ${state.currentWeek === w ? 'selected' : ''}>第 ${w} 周 ${w === 8 ? '(本周)' : ''}</option>`).join('')}
+              </select>
+              <button onclick="showToast('正在导出课表 PDF（模拟演示）', 'info')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 shadow-sm transition">
+                <i class="fa-solid fa-download mr-1.5"></i>导出课表
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto">
+            <table class="w-full min-w-[780px] border-collapse table-fixed">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200">
+                  <th class="w-16 py-3 text-xs font-semibold text-slate-500 border-r border-slate-200">节次</th>
+                  ${days.map((d, i) => `<th class="py-3 text-xs font-semibold ${i === 3 ? 'text-brand-700 bg-indigo-50/60' : 'text-slate-700'} border-r border-slate-100 last:border-r-0">${d}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${periods.map(row => `
+                  <tr class="border-b border-slate-100 last:border-b-0 h-14">
+                    <td class="text-center border-r border-slate-200 bg-slate-50/50">
+                      <div class="text-xs font-bold text-slate-700">${row.p}</div>
+                      <div class="text-[10px] text-slate-400">${row.time}</div>
+                    </td>
+                    ${[1,2,3,4,5,6,7].map(day => {
+                      const courseStart = enrolled.find(c => c.day === day && c.startPeriod === row.p);
+                      const courseOngoing = enrolled.find(c => c.day === day && row.p > c.startPeriod && row.p <= c.endPeriod);
+                      if (courseOngoing) return ''; // 已被 rowspan 占据
+                      if (courseStart) {
+                        const span = courseStart.endPeriod - courseStart.startPeriod + 1;
+                        return `
+                          <td rowspan="${span}" class="p-1.5 border-r border-slate-100 align-top">
+                            <div onclick="showCourseDetail('${courseStart.id}')" class="h-full min-h-[100px] rounded-xl border p-2.5 cursor-pointer hover:shadow-md transition flex flex-col justify-between ${courseStart.color}">
+                              <div>
+                                <div class="font-bold text-xs leading-snug">${courseStart.name}</div>
+                                <div class="text-[10px] opacity-80 mt-1"><i class="fa-solid fa-location-dot mr-1"></i>${courseStart.location}</div>
+                              </div>
+                              <div class="text-[10px] font-medium opacity-90 mt-2">${courseStart.teacher} · ${courseStart.weeks}</div>
+                            </div>
+                          </td>
+                        `;
+                      }
+                      return `<td class="border-r border-slate-100 last:border-r-0 ${day === 4 ? 'bg-indigo-50/20' : ''}"></td>`;
+                    }).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function showCourseDetail(courseId) {
+      const c = state.courses.find(x => x.id === courseId);
+      const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+      openModal(
+        c.name,
+        `
+        <div class="space-y-4 text-sm">
+          <div class="flex flex-wrap gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-brand-700 text-xs font-semibold">${c.code}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">${c.type}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">${c.credits.toFixed(1)} 学分</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
+            <div><span class="text-slate-400">授课教师：</span><strong class="text-slate-700">${c.teacher}</strong></div>
+            <div><span class="text-slate-400">开课学院：</span><strong class="text-slate-700">${c.college}</strong></div>
+            <div><span class="text-slate-400">上课时间：</span><strong class="text-slate-700">${dayNames[c.day]} 第${c.startPeriod}-${c.endPeriod}节</strong></div>
+            <div><span class="text-slate-400">上课地点：</span><strong class="text-slate-700">${c.location}</strong></div>
+            <div><span class="text-slate-400">教学周次：</span><strong class="text-slate-700">${c.weeks}</strong></div>
+            <div><span class="text-slate-400">选课人数：</span><strong class="text-slate-700">${c.enrolled}/${c.capacity}</strong></div>
+          </div>
+          <div>
+            <h4 class="font-semibold text-slate-800 text-xs mb-1.5">课程简介</h4>
+            <p class="text-slate-600 text-xs leading-relaxed">${c.desc}</p>
+          </div>
+        </div>
+        `,
+        `
+        <button onclick="forceCloseModal(); toggleEnroll('${c.id}');" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition">退选此课程</button>
+        <button onclick="forceCloseModal()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">知道了</button>
+        `
+      );
+    }
+
+    // ---------- 模块 4: 成绩查询 ----------
+    function renderGrades() {
+      const terms = ['全部', ...new Set(state.grades.map(g => g.term))];
+      const filtered = state.gradeTermFilter === '全部' ? state.grades : state.grades.filter(g => g.term === state.gradeTermFilter);
+      const isAdmin = state.currentRole === 'admin';
+
+      return `
+        <div class="space-y-6 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-slate-800">${isAdmin ? '成绩录入与统计' : '成绩查询'}</h2>
+              <p class="text-xs text-slate-500 mt-0.5">${isAdmin ? '查看课程成绩分布或批量录入期末成绩。' : '查看历年学期成绩明细、绩点及专业排名情况。'}</p>
+            </div>
+            <button onclick="showToast('已生成电子成绩单导出任务（模拟）', 'success')" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">
+              <i class="fa-solid fa-file-export mr-1.5"></i>导出中文成绩单
+            </button>
+          </div>
+
+          <!-- 概览卡片 -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <div class="text-xs text-slate-500 mb-1">累计 GPA</div>
+              <div class="text-2xl font-bold text-brand-700">3.82</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <div class="text-xs text-slate-500 mb-1">已修总学分</div>
+              <div class="text-2xl font-bold text-slate-800">29.5</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <div class="text-xs text-slate-500 mb-1">加权平均分</div>
+              <div class="text-2xl font-bold text-emerald-600">89.4</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <div class="text-xs text-slate-500 mb-1">专业排名</div>
+              <div class="text-2xl font-bold text-amber-600">Top 12%</div>
+            </div>
+          </div>
+
+          <!-- 成绩分布图 + 成绩单表格 -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <h3 class="font-bold text-slate-800 text-sm mb-4">成绩分数段分布</h3>
+              <div class="h-56 relative">
+                <canvas id="gradeChart"></canvas>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+              <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <span class="font-bold text-slate-800 text-sm">详细成绩单</span>
+                <select onchange="state.gradeTermFilter = this.value; renderModule();" class="px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none">
+                  ${terms.map(t => `<option value="${t}" ${state.gradeTermFilter === t ? 'selected' : ''}>${t === '全部' ? '全部学期' : t}</option>`).join('')}
+                </select>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200/80 text-xs text-slate-500">
+                      <th class="px-5 py-3">课程名称</th>
+                      <th class="px-4 py-3">学期</th>
+                      <th class="px-4 py-3">性质</th>
+                      <th class="px-4 py-3">学分</th>
+                      <th class="px-4 py-3">成绩</th>
+                      <th class="px-5 py-3 text-right">绩点</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filtered.map(g => `
+                      <tr class="hover:bg-slate-50 transition">
+                        <td class="px-5 py-3 font-medium text-slate-800">${g.name}</td>
+                        <td class="px-4 py-3 text-xs text-slate-500">${g.term}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600">${g.type}</span></td>
+                        <td class="px-4 py-3 text-xs">${g.credits.toFixed(1)}</td>
+                        <td class="px-4 py-3 font-bold ${g.score >= 90 ? 'text-emerald-600' : 'text-slate-800'}">${g.score}</td>
+                        <td class="px-5 py-3 text-right font-semibold text-brand-700">${g.gpa.toFixed(1)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function initGradeChart() {
+      const ctx = document.getElementById('gradeChart');
+      if (!ctx) return;
+      if (gradeChartInstance) gradeChartInstance.destroy();
+      gradeChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['90-100(优)', '80-89(良)', '70-79(中)', '60-69(及格)'],
+          datasets: [{
+            label: '课程门数',
+            data: [4, 4, 0, 0],
+            backgroundColor: ['#4f46e5', '#6366f1', '#94a3b8', '#cbd5e1'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+    }
+
+    // ---------- 模块 5: 学籍管理 ----------
+    function renderProfile() {
+      return `
+        <div class="space-y-6 fade-in">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xl font-bold text-slate-800">学籍管理</h2>
+              <p class="text-xs text-slate-500 mt-0.5">查看个人电子学籍档案、培养方案完成度及办理异动申请。</p>
+            </div>
+            <button onclick="openTransferModal()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">
+              <i class="fa-solid fa-file-signature mr-1.5"></i>异动申请（休学/辅修）
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 个人档案卡 -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 text-center">
+              <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-brand-700 to-indigo-500 text-white text-3xl font-bold flex items-center justify-center mx-auto mb-4 shadow-lg">
+                林
+              </div>
+              <h3 class="text-lg font-bold text-slate-800">林致远</h3>
+              <p class="text-xs text-slate-500 mt-0.5">学号：2024010822</p>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold mt-3">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>学籍状态：在籍
+              </span>
+
+              <div class="mt-6 text-left space-y-2.5 border-t border-slate-100 pt-5 text-xs">
+                <div class="flex justify-between"><span class="text-slate-400">所在学院</span><span class="font-medium text-slate-700">计算机科学与技术学院</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">主修专业</span><span class="font-medium text-slate-700">计算机科学与技术</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">所在年级</span><span class="font-medium text-slate-700">2024级（本科四年制）</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">预计毕业</span><span class="font-medium text-slate-700">2028年06月</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">班主任/辅导员</span><span class="font-medium text-slate-700">陈老师</span></div>
+              </div>
+            </div>
+
+            <!-- 培养方案完成度 -->
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+              <h3 class="font-bold text-slate-800 mb-5">培养方案学分完成度</h3>
+              <div class="space-y-5">
+                ${[
+                  { label: '通识教育课程', done: 22, total: 28, color: 'bg-indigo-600' },
+                  { label: '学科基础课程', done: 30, total: 34, color: 'bg-blue-600' },
+                  { label: '专业必修课程', done: 24.5, total: 48, color: 'bg-emerald-500' },
+                  { label: '专业选修课程', done: 8, total: 20, color: 'bg-amber-500' },
+                  { label: '实践教学与毕业设计', done: 0, total: 15, color: 'bg-slate-400' }
+                ].map(item => {
+                  const pct = Math.round((item.done / item.total) * 100);
+                  return `
+                    <div>
+                      <div class="flex justify-between text-xs mb-1.5">
+                        <span class="font-semibold text-slate-700">${item.label}</span>
+                        <span class="text-slate-500">已修 <strong class="text-slate-800">${item.done}</strong> / ${item.total} 学分 (${pct}%)</span>
+                      </div>
+                      <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full rounded-full ${item.color} transition-all duration-500" style="width: ${pct}%"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openTransferModal() {
+      openModal(
+        '学籍异动在线申请',
+        `
+        <form id="transferForm" class="space-y-4 text-sm">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">异动类型</label>
+            <select class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-500">
+              <option>辅修专业报名申请</option>
+              <option>休学申请</option>
+              <option>复学申请</option>
+              <option>转专业申请</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">申请理由与说明</label>
+            <textarea rows="4" placeholder="请详细填写您的申请原因..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-500"></textarea>
+          </div>
+        </form>
+        `,
+        `
+        <button onclick="forceCloseModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">取消</button>
+        <button onclick="forceCloseModal(); showToast('异动申请已提交至教务处审核！', 'success');" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">提交申请</button>
+        `
+      );
+    }
+
+    // ---------- 模块 6: 教室/考务安排 ----------
+    function renderExams() {
+      const buildings = ['全部', '笃学楼', '致远楼', '博理楼', '明德楼'];
+      const filteredRooms = state.classrooms.filter(r => state.classroomFilter.building === '全部' || r.building === state.classroomFilter.building);
+
+      return `
+        <div class="space-y-5 fade-in">
+          <div>
+            <h2 class="text-xl font-bold text-slate-800">教室 / 考务安排</h2>
+            <p class="text-xs text-slate-500 mt-0.5">查询本学期期末考试日程及全校教学楼空闲教室。</p>
+          </div>
+
+          <div class="inline-flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
+            <button onclick="state.examTab='exams'; renderModule();" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition ${state.examTab === 'exams' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'}">考试安排</button>
+            <button onclick="state.examTab='classrooms'; renderModule();" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition ${state.examTab === 'classrooms' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'}">空教室查询</button>
+          </div>
+
+          ${state.examTab === 'exams' ? `
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+                      <th class="px-5 py-3.5">考试科目</th>
+                      <th class="px-4 py-3.5">考试日期</th>
+                      <th class="px-4 py-3.5">时间段</th>
+                      <th class="px-4 py-3.5">考场地点</th>
+                      <th class="px-4 py-3.5">座位号</th>
+                      <th class="px-5 py-3.5 text-right">形式</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${state.exams.map(e => `
+                      <tr class="hover:bg-slate-50 transition">
+                        <td class="px-5 py-4 font-semibold text-slate-800">${e.course}</td>
+                        <td class="px-4 py-4 text-xs text-slate-600">${e.date}</td>
+                        <td class="px-4 py-4 text-xs text-slate-600">${e.time}</td>
+                        <td class="px-4 py-4 text-xs font-medium text-brand-700">${e.room}</td>
+                        <td class="px-4 py-4"><span class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${e.seat}</span></td>
+                        <td class="px-5 py-4 text-right text-xs text-slate-500">${e.mode}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : `
+            <div class="space-y-4">
+              <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap gap-3 items-center">
+                <select onchange="state.classroomFilter.building=this.value; renderModule();" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none">
+                  ${buildings.map(b => `<option value="${b}" ${state.classroomFilter.building === b ? 'selected' : ''}>${b === '全部' ? '所有教学楼' : b}</option>`).join('')}
+                </select>
+                <select onchange="state.classroomFilter.period=this.value; renderModule();" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none">
+                  <option>第1-2节</option>
+                  <option selected>第3-4节</option>
+                  <option>第5-6节</option>
+                  <option>第7-8节</option>
+                </select>
+                <span class="text-xs text-slate-400 ml-auto">当前共找到 <strong>${filteredRooms.length}</strong> 间空闲教室</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${filteredRooms.map(r => `
+                  <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-brand-300 transition flex items-center justify-between">
+                    <div>
+                      <div class="font-bold text-slate-800">${r.building} ${r.room}</div>
+                      <div class="text-xs text-slate-500 mt-1">座位数：${r.seats} · ${r.equipment}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">空闲</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // ---------- 模块 7: 通知公告 ----------
+    function renderNotices() {
+      const cats = ['全部', '教学通知', '考试安排', '选课动态'];
+      const filtered = state.noticeCategory === '全部' ? state.notices : state.notices.filter(n => n.category === state.noticeCategory);
+
+      return `
+        <div class="space-y-5 fade-in">
+          <div>
+            <h2 class="text-xl font-bold text-slate-800">通知公告</h2>
+            <p class="text-xs text-slate-500 mt-0.5">教务处最新发布的教学运行、选课与考试相关官方通知。</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${cats.map(c => `
+              <button onclick="state.noticeCategory='${c}'; renderModule();" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition border ${
+                state.noticeCategory === c ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }">${c}</button>
+            `).join('')}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm divide-y divide-slate-100">
+            ${filtered.map(n => `
+              <div onclick="viewNoticeDetail(${n.id})" class="p-5 hover:bg-slate-50 cursor-pointer transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div class="flex items-start space-x-3">
+                  <span class="mt-0.5 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold shrink-0 ${
+                    n.category === '选课动态' ? 'bg-indigo-50 text-indigo-700' : n.category === '考试安排' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'
+                  }">${n.category}</span>
+                  <div>
+                    <h4 class="font-semibold text-slate-800 text-sm hover:text-brand-600 transition">${n.title}</h4>
+                    <p class="text-xs text-slate-500 mt-1">发布部门：${n.author}</p>
+                  </div>
+                </div>
+                <span class="text-xs text-slate-400 shrink-0">${n.date}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function viewNoticeDetail(id) {
+      const n = state.notices.find(x => x.id === id);
+      if (!n) return;
+      n.read = true;
+      renderNotificationPopover();
+      openModal(
+        n.category + '详情',
+        `
+        <div class="space-y-4">
+          <h3 class="text-base font-bold text-slate-900 leading-snug">${n.title}</h3>
+          <div class="text-xs text-slate-400 pb-3 border-b border-slate-100">发布人：${n.author} · 发布时间：${n.date}</div>
+          <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">${n.content}</p>
+        </div>
+        `
+      );
+    }
+  </script>
+</body>
+</html>
