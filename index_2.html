@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>链证通 · 在线电子数据存证系统</title>
+<style>
+:root {
+  --navy: #0f172a;
+  --navy-2: #1e293b;
+  --blue: #2563eb;
+  --blue-soft: #eff6ff;
+  --gold: #d97706;
+  --gold-soft: #fffbeb;
+  --ok: #059669;
+  --warn: #d97706;
+  --err: #dc2626;
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --line: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { max-width: 100%; overflow-x: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.5; }
+.app { display: flex; min-height: 100vh; }
+.sidebar { width: 236px; background: var(--navy); color: #e2e8f0; position: fixed; top: 0; left: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; transition: transform .22s ease; }
+.brand { padding: 18px 16px; border-bottom: 1px solid rgba(255,255,255,.08); font-weight: 700; font-size: 16px; color: #fff; display: flex; align-items: center; gap: 8px; }
+.nav { padding: 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; overflow-y: auto; }
+.nav-btn { width: 100%; border: 0; background: transparent; color: #cbd5e1; padding: 11px 12px; border-radius: 8px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 13px; min-height: 44px; }
+.nav-btn:hover { background: rgba(255,255,255,.08); color: #fff; }
+.nav-btn.active { background: var(--blue); color: #fff; font-weight: 600; }
+.side-foot { padding: 12px 16px; font-size: 11px; color: #94a3b8; border-top: 1px solid rgba(255,255,255,.08); }
+.backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 35; }
+.backdrop.show { display: block; }
+.main { flex: 1; margin-left: 236px; min-width: 0; display: flex; flex-direction: column; }
+.topbar { height: 58px; background: var(--card); border-bottom: 1px solid var(--line); padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 25; }
+.top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.menu-btn { display: none; width: 42px; height: 42px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 18px; cursor: pointer; }
+.top-title { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.chip { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+.pro-btn { border: 1px solid #f59e0b; background: var(--gold-soft); color: #92400e; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; min-height: 36px; }
+.pro-btn.off { border-color: var(--line); background: #f1f5f9; color: #475569; }
+.content { padding: 20px; max-width: 1240px; width: 100%; margin: 0 auto; }
+.view { display: none; }
+.view.active { display: block; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+.card-title { font-weight: 700; font-size: 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stat-num { font-size: 24px; font-weight: 800; color: var(--navy); }
+.stat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.field { margin-bottom: 12px; }
+.label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+.input, .select, .textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 12px; font-size: 13px; background: #fff; color: var(--text); min-height: 40px; }
+.textarea { min-height: 76px; resize: vertical; }
+.btn { border: 1px solid transparent; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-gold { background: var(--gold); color: #fff; }
+.btn-ghost { background: #fff; border-color: #cbd5e1; color: #334155; }
+.btn-danger { background: #fef2f2; border-color: #fecaca; color: var(--err); }
+.btn-sm { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+.drop { border: 2px dashed #cbd5e1; border-radius: 10px; padding: 20px; text-align: center; background: #f8fafc; cursor: pointer; color: #475569; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.b-ok { background: #ecfdf5; color: var(--ok); }
+.b-warn { background: #fffbeb; color: var(--warn); }
+.b-err { background: #fef2f2; color: var(--err); }
+.b-blue { background: var(--blue-soft); color: var(--blue); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+th { color: var(--muted); font-size: 12px; }
+.shard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.shard-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: #f8fafc; }
+.shard-box.tampered { border-color: #fca5a5; background: #fef2f2; }
+.shard-box.missing { border-color: #fcd34d; background: #fffbeb; }
+.tabbar { display: none; position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); grid-template-columns: repeat(5, 1fr); z-index: 30; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.tab-btn { border: 0; background: transparent; color: var(--muted); min-height: 50px; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.tab-btn.active { color: var(--blue); background: var(--blue-soft); }
+.modal-mask { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 60; align-items: center; justify-content: center; padding: 14px; }
+.modal-mask.show { display: flex; }
+.modal { background: #fff; border-radius: 14px; width: 100%; max-width: 740px; max-height: 88vh; overflow-y: auto; padding: 18px; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 14px; }
+.toast { position: fixed; right: 16px; bottom: 20px; background: var(--navy); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; z-index: 80; display: none; max-width: 340px; box-shadow: 0 10px 25px rgba(0,0,0,.2); }
+.toast.show { display: block; }
+@media (max-width: 1024px) {
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); width: 256px; }
+  .sidebar.open { transform: translateX(0); }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .main { margin-left: 0; }
+  .chip { display: none; }
+  .content { padding: 12px 12px 84px; }
+  .grid-4, .grid-2 { grid-template-columns: 1fr; }
+  .tabbar { display: grid; }
+  .toast { left: 12px; right: 12px; bottom: 72px; max-width: none; }
+  .modal-mask { align-items: flex-end; padding: 0; }
+  .modal { border-radius: 16px 16px 0 0; max-height: 90vh; }
+  thead { display: none; }
+  tr { display: block; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; background: #fff; }
+  td { display: block; border: 0; padding: 4px 0; }
+}
+@media print {
+  .sidebar, .topbar, .tabbar, .backdrop, .modal-mask, .toast, .no-print { display: none !important; }
+  .main { margin-left: 0; }
+  .content { padding: 0; max-width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="backdrop" id="backdrop" onclick="toggleDrawer(false)"></div>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">⚖️ 链证通 Vault</div>
+    <nav class="nav" id="nav">
+      <button class="nav-btn active" data-v="dashboard" onclick="go('dashboard')">📊 仪表盘</button>
+      <button class="nav-btn" data-v="create" onclick="go('create')">➕ 新建存证</button>
+      <button class="nav-btn" data-v="library" onclick="go('library')">🗄 证据库</button>
+      <button class="nav-btn" data-v="verify" onclick="go('verify')">🔍 核验中心</button>
+      <button class="nav-btn" data-v="platforms" onclick="go('platforms')">🔌 平台扩展</button>
+      <button class="nav-btn" data-v="pro" onclick="go('pro')">👑 PRO 增值中心</button>
+      <button class="nav-btn" data-v="report" onclick="go('report')">📄 举证报告</button>
+    </nav>
+    <div class="side-foot" id="side-foot">本地容错引擎就绪</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="top-left">
+        <button class="menu-btn" onclick="toggleDrawer()">☰</button>
+        <div class="top-title" id="top-title">仪表盘</div>
+      </div>
+      <div class="top-right">
+        <span class="chip" id="vp-chip">桌面端</span>
+        <button class="pro-btn" id="pro-btn" onclick="togglePro()">👑 PRO 版</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- 仪表盘 -->
+      <section class="view active" id="view-dashboard">
+        <div class="grid-4" id="stats-grid"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">平台分布</div>
+            <div id="plat-bars"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">最近存证</div>
+            <div id="recent-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 新建存证 -->
+      <section class="view" id="view-create">
+        <div class="card">
+          <div class="card-title">新建电子数据存证</div>
+          <div class="grid-2">
+            <div class="field">
+              <label class="label">来源平台</label>
+              <select class="select" id="c-plat"></select>
+            </div>
+            <div class="field">
+              <label class="label">存证标题</label>
+              <input class="input" id="c-title" placeholder="例如：微信聊天记录-货款确认">
+            </div>
+            <div class="field">
+              <label class="label">对手方 / 账号</label>
+              <input class="input" id="c-party" placeholder="例如：张三 / wxid_demo">
+            </div>
+            <div class="field">
+              <label class="label">涉及金额（元，可选）</label>
+              <input class="input" id="c-amount" type="number" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+          <div class="field">
+            <label class="label">备注说明</label>
+            <textarea class="textarea" id="c-note" placeholder="补充交易背景、转账单号或时间节点"></textarea>
+          </div>
+          <div class="field">
+            <label class="label">上传证据文件（本地计算哈希，不上传服务器）</label>
+            <div class="drop" id="c-drop" onclick="document.getElementById('c-file').click()">
+              <input type="file" id="c-file" style="display:none" onchange="handleCreateFile(event)">
+              <div id="c-file-info">点击或拖拽文件至此（图片 / 视频 / PDF / 聊天导出包）</div>
+            </div>
+          </div>
+          <div class="card" style="background:#fffbeb;border-color:#fde68a;">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="c-shard-on" onchange="syncShardUI()">
+              <span>👑 启用 PRO 证据碎片化分布式保护（Merkle Tree）</span>
+            </label>
+            <div id="c-shard-opts" style="margin-top:10px;display:none;">
+              <span class="label">分片数量：</span>
+              <div class="row">
+                <button type="button" class="btn btn-sm btn-ghost" onclick="setShardN(3)">3 片</button>
+                <button type="button" class="btn btn-sm btn-primary" id="sn-5" onclick="setShardN(5)">5 片</button>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="setShardN(7)">7 片</button>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary" onclick="submitEvidence()">✅ 提交存证并上链指纹</button>
+            <button class="btn btn-ghost" onclick="resetCreate()">清空表单</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 证据库 -->
+      <section class="view" id="view-library">
+        <div class="card">
+          <div class="row">
+            <input class="input" id="lib-q" placeholder="搜索标题、编号、对手方..." style="flex:1;min-width:180px;" oninput="renderLibrary()">
+            <select class="select" id="lib-plat" style="width:180px;" onchange="renderLibrary()"></select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>编号</th><th>平台</th><th>标题</th><th>金额</th><th>保护状态</th><th>操作</th></tr>
+              </thead>
+              <tbody id="lib-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 核验中心 -->
+      <section class="view" id="view-verify">
+        <div class="card">
+          <div class="row">
+            <button class="btn btn-primary" id="vm-a" onclick="setVerifyMode('a')">模式 A：原文件 SHA-256 核验</button>
+            <button class="btn btn-ghost" id="vm-b" onclick="setVerifyMode('b')">模式 B：碎片级交叉核验</button>
+          </div>
+          <div id="verify-a">
+            <div class="field">
+              <label class="label">选择目标存证记录</label>
+              <select class="select" id="va-ev"></select>
+            </div>
+            <div class="drop" id="va-drop" onclick="document.getElementById('va-file').click()">
+              <input type="file" id="va-file" style="display:none" onchange="runVerifyA(event)">
+              <div>拖入或选择待核验原始文件，即时比对哈希</div>
+            </div>
+            <div id="va-res" style="margin-top:12px;"></div>
+          </div>
+          <div id="verify-b" style="display:none;">
+            <div class="field">
+              <label class="label">选择已碎片化存证</label>
+              <select class="select" id="vb-ev" onchange="renderVerifyB()"></select>
+            </div>
+            <div class="row">
+              <button class="btn btn-gold" onclick="runFullShardCheck()">🩺 一键全量分片体检</button>
+              <button class="btn btn-ghost" onclick="repairSelectedShardEv()">🔧 一键修复重建</button>
+            </div>
+            <div id="vb-res" style="margin-top:12px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 平台扩展 -->
+      <section class="view" id="view-platforms">
+        <div class="card">
+          <div class="card-title">新增支付 / 聊天平台适配器</div>
+          <div class="grid-2">
+            <div class="field">
+              <label class="label">平台名称</label>
+              <input class="input" id="np-name" placeholder="例如：银联云闪付 / QQ / 抖音支付">
+            </div>
+            <div class="field">
+              <label class="label">标识色</label>
+              <input class="input" id="np-color" type="color" value="#0ea5e9">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="addPlatform()">+ 注册平台适配器</button>
+        </div>
+        <div class="card">
+          <div class="card-title">已注册平台</div>
+          <div id="plat-list"></div>
+        </div>
+      </section>
+
+      <!-- PRO 增值中心 -->
+      <section class="view" id="view-pro">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">免费基础版</div>
+            <p class="stat-sub">支持微信、支付宝及扩展平台存证、原文件哈希核验、基础举证报告。</p>
+            <div style="margin-top:12px;"><button class="btn btn-ghost" onclick="setPro(false)">切换至免费版</button></div>
+          </div>
+          <div class="card" style="border-color:#f59e0b;background:#fffbeb;">
+            <div class="card-title">👑 PRO 专业版</div>
+            <p class="stat-sub">解锁 3/5/7 片分布式碎片化、Merkle Root 校验、单分片篡改定位与一键修复。</p>
+            <div style="margin-top:12px;"><button class="btn btn-gold" onclick="setPro(true)">激活 / 保持 PRO 版</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 举证报告 -->
+      <section class="view" id="view-report">
+        <div class="card no-print">
+          <div class="row" style="justify-content:space-between;">
+            <strong>勾选纳入报告的存证</strong>
+            <button class="btn btn-primary" onclick="window.print()">🖨 打印 / 导出 PDF</button>
+          </div>
+          <div id="rep-checks" class="row"></div>
+        </div>
+        <div class="card" id="rep-paper"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<nav class="tabbar no-print">
+  <button class="tab-btn active" data-v="dashboard" onclick="go('dashboard')">📊<span>概览</span></button>
+  <button class="tab-btn" data-v="create" onclick="go('create')">➕<span>存证</span></button>
+  <button class="tab-btn" data-v="library" onclick="go('library')">🗄<span>证据库</span></button>
+  <button class="tab-btn" data-v="verify" onclick="go('verify')">🔍<span>核验</span></button>
+  <button class="tab-btn" data-v="pro" onclick="go('pro')">👑<span>PRO</span></button>
+</nav>
+
+<div class="modal-mask" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <strong id="modal-title">存证证书与碎片拓扑</strong>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'chainzheng_vault_v2';
+const VIEW_TITLES = {
+  dashboard: '仪表盘', create: '新建存证', library: '证据库',
+  verify: '核验中心', platforms: '平台扩展', pro: 'PRO 增值中心', report: '举证报告'
+};
+
+let state = {
+  isPro: true,
+  shardN: 5,
+  platforms: [
+    { id: 'wechat', name: '微信聊天/支付', color: '#16a34a' },
+    { id: 'alipay', name: '支付宝', color: '#2563eb' }
+  ],
+  evidences: []
+};
+
+let draftFile = null;
+let draftHash = '';
+
+function seedData() {
+  return [
+    makeEv('EV-2026-001', 'wechat', '微信聊天记录与货款确认', '李明 (wxid_lm)', '12800.00', '确认交付批次 A 货物并约定尾款时间', 'a94a8fe5ccb19ba61c4c0873d391e987982fbbd3e2e4f1a0b7c8d9e0f1a2b3c4', true, 5),
+    makeEv('EV-2026-002', 'alipay', '支付宝转账电子回单', '王芳 (138****8821)', '5600.00', '咨询服务费转账凭证', '6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b', true, 3),
+    makeEv('EV-2026-003', 'wechat', '微信收款码交易截图', '赵敏', '320.00', '样品押金收款记录', 'd4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35', false, 0)
+  ];
+}
+
+function makeEv(id, platform, title, party, amount, note, hash, sharded, n) {
+  const chunks = sharded ? buildChunks(hash, n) : [];
+  return {
+    id, platform, title, party, amount, note, hash,
+    createdAt: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    sharded,
+    merkleRoot: sharded ? calcMerkle(chunks.map(c => c.orig)) : '',
+    chunks,
+    selected: true
+  };
+}
+
+function buildChunks(hash, n) {
+  const nodes = ['华东节点-A', '华北节点-B', '华南节点-C', '西南节点-D', '公证边缘-E', '司法中继-F', '备份节点-G'];
+  const list = [];
+  for (let i = 0; i < n; i++) {
+    const orig = syncHash(hash + ':chunk:' + i);
+    list.push({ idx: i + 1, node: nodes[i % nodes.length], orig, cur: orig, status: 'ok' });
+  }
+  return list;
+}
+
+function syncHash(str) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+    h2 ^= (c + i); h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')).repeat(4);
+}
+
+async function calcFileHash(file) {
+  try {
+    const buf = await file.arrayBuffer();
+    if (window.crypto && window.crypto.subtle) {
+      const digest = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    const bytes = new Uint8Array(buf);
+    let sample = file.name + ':' + file.size + ':';
+    for (let i = 0; i < Math.min(bytes.length, 4096); i += 4) sample += bytes[i];
+    return syncHash(sample);
+  } catch (_) {
+    return syncHash(file.name + ':' + file.size + ':' + Date.now());
+  }
+}
+
+function calcMerkle(hashes) {
+  if (!hashes.length) return '';
+  let layer = hashes.slice();
+  while (layer.length > 1) {
+    const next = [];
+    for (let i = 0; i < layer.length; i += 2) {
+      const a = layer[i];
+      const b = layer[i + 1] || a;
+      next.push(syncHash(a + b));
+    }
+    layer = next;
+  }
+  return layer[0];
+}
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.evidences) && parsed.evidences.length) {
+        state = Object.assign(state, parsed);
+        return;
+      }
+    }
+  } catch (_) {}
+  state.evidences = seedData();
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function toggleDrawer(force) {
+  const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('backdrop');
+  const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+  sb.classList.toggle('open', open);
+  bd.classList.toggle('show', open);
+}
+
+function updateViewport() {
+  const w = window.innerWidth;
+  const label = w <= 768 ? '手机端' : w <= 1024 ? '平板端' : '桌面端';
+  document.getElementById('vp-chip').textContent = label;
+  document.getElementById('side-foot').textContent = '视口：' + label + ' · 本地存储';
+}
+
+function go(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.toggle('active', el.dataset.v === v));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.toggle('active', el.dataset.v === v));
+  document.getElementById('top-title').textContent = VIEW_TITLES[v] || '链证通';
+  toggleDrawer(false);
+  if (v === 'verify') renderVerifySelects();
+  if (v === 'report') renderReport();
+}
+
+function platName(id) {
+  const p = state.platforms.find(x => x.id === id);
+  return p ? p.name : id;
+}
+
+function syncProUI() {
+  const btn = document.getElementById('pro-btn');
+  btn.textContent = state.isPro ? '👑 PRO 版' : '👤 免费版';
+  btn.classList.toggle('off', !state.isPro);
+  if (!state.isPro) document.getElementById('c-shard-on').checked = false;
+  syncShardUI();
+}
+
+function togglePro() { setPro(!state.isPro); }
+function setPro(v) {
+  state.isPro = !!v;
+  save();
+  syncProUI();
+  toast(state.isPro ? '已激活 PRO 专业版' : '已切换至免费版');
+}
+
+function syncShardUI() {
+  const cb = document.getElementById('c-shard-on');
+  if (cb.checked && !state.isPro) {
+    cb.checked = false;
+    toast('碎片化为 PRO 功能，请先切换 PRO 版');
+  }
+  document.getElementById('c-shard-opts').style.display = cb.checked ? 'block' : 'none';
+}
+
+function setShardN(n) {
+  state.shardN = n;
+  [3, 5, 7].forEach(k => {
+    const b = document.getElementById('sn-' + k);
+    if (b) b.className = 'btn btn-sm ' + (k === n ? 'btn-primary' : 'btn-ghost');
+  });
+}
+
+async function handleCreateFile(e) {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  draftFile = f;
+  draftHash = await calcFileHash(f);
+  document.getElementById('c-file-info').innerHTML = '已选：<strong>' + esc(f.name) + '</strong><div class="mono">SHA-256: ' + draftHash + '</div>';
+}
+
+function resetCreate() {
+  draftFile = null; draftHash = '';
+  document.getElementById('c-title').value = '';
+  document.getElementById('c-party').value = '';
+  document.getElementById('c-amount').value = '';
+  document.getElementById('c-note').value = '';
+  document.getElementById('c-file').value = '';
+  document.getElementById('c-file-info').textContent = '点击或拖拽文件至此（图片 / 视频 / PDF / 聊天导出包）';
+}
+
+function submitEvidence() {
+  const plat = document.getElementById('c-plat').value;
+  const title = document.getElementById('c-title').value.trim() || (draftFile ? draftFile.name : '未命名存证');
+  const party = document.getElementById('c-party').value.trim() || '未填写对手方';
+  const amount = document.getElementById('c-amount').value || '0.00';
+  const note = document.getElementById('c-note').value.trim();
+  const sharded = state.isPro && document.getElementById('c-shard-on').checked;
+  const hash = draftHash || syncHash(title + party + Date.now());
+  const id = 'EV-' + new Date().getFullYear() + '-' + String(Math.floor(100 + Math.random() * 899));
+  state.evidences.unshift(makeEv(id, plat, title, party, amount, note, hash, sharded, state.shardN));
+  save();
+  resetCreate();
+  renderAll();
+  toast('存证已生成：' + id);
+  go('library');
+}
+
+function renderAll() {
+  const opts = state.platforms.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('');
+  document.getElementById('c-plat').innerHTML = opts;
+  document.getElementById('lib-plat').innerHTML = '<option value="">全部平台</option>' + opts;
+
+  const total = state.evidences.length;
+  const shardedCount = state.evidences.filter(e => e.sharded).length;
+  const healthy = state.evidences.filter(e => !e.sharded || e.chunks.every(c => c.status === 'ok')).length;
+  const amt = state.evidences.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0).toFixed(2);
+
+  document.getElementById('stats-grid').innerHTML =
+    statCard('存证总量', total, '条电子凭证') +
+    statCard('碎片化保护', shardedCount, '条 PRO 分布式') +
+    statCard('完整性健康', healthy + '/' + total, '分片无损率') +
+    statCard('涉及金额', '¥' + amt, '累计存证规模');
+
+  document.getElementById('plat-bars').innerHTML = state.platforms.map(p => {
+    const cnt = state.evidences.filter(e => e.platform === p.id).length;
+    const pct = total ? Math.round((cnt / total) * 100) : 0;
+    return '<div style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;font-size:12px;"><span>' + esc(p.name) + '</span><span>' + cnt + ' 条 (' + pct + '%)</span></div><div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:4px;"><div style="height:100%;width:' + pct + '%;background:' + esc(p.color) + ';"></div></div></div>';
+  }).join('');
+
+  document.getElementById('recent-list').innerHTML = state.evidences.slice(0, 3).map(e =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);"><div><strong>' + esc(e.title) + '</strong><div class="stat-sub">' + esc(e.id) + ' · ' + esc(platName(e.platform)) + '</div></div><button class="btn btn-sm btn-ghost" onclick="openCert(\'' + e.id + '\')">证书</button></div>'
+  ).join('');
+
+  renderLibrary();
+  renderPlatforms();
+  renderVerifySelects();
+  renderReport();
+}
+
+function statCard(t, v, s) {
+  return '<div class="card" style="margin:0;"><div class="stat-sub">' + t + '</div><div class="stat-num">' + v + '</div><div class="stat-sub">' + s + '</div></div>';
+}
+
+function renderLibrary() {
+  const q = (document.getElementById('lib-q').value || '').toLowerCase();
+  const pf = document.getElementById('lib-plat').value;
+  const rows = state.evidences.filter(e =>
+    (!pf || e.platform === pf) &&
+    (!q || (e.title + e.id + e.party).toLowerCase().includes(q))
+  );
+  document.getElementById('lib-tbody').innerHTML = rows.map(e => {
+    const bad = e.sharded && e.chunks.some(c => c.status !== 'ok');
+    const st = !e.sharded ? '<span class="badge b-blue">单文件</span>' : (bad ? '<span class="badge b-err">分片异常</span>' : '<span class="badge b-ok">碎片正常</span>');
+    return '<tr><td class="mono">' + esc(e.id) + '</td><td>' + esc(platName(e.platform)) + '</td><td><strong>' + esc(e.title) + '</strong><div class="stat-sub">' + esc(e.party) + '</div></td><td>¥' + esc(e.amount) + '</td><td>' + st + '</td><td><div class="row" style="margin:0;"><button class="btn btn-sm btn-ghost" onclick="openCert(\'' + e.id + '\')">证书/碎片</button><button class="btn btn-sm btn-danger" onclick="delEv(\'' + e.id + '\')">删除</button></div></td></tr>';
+  }).join('') || '<tr><td colspan="6" class="stat-sub">暂无匹配记录</td></tr>';
+}
+
+function delEv(id) {
+  state.evidences = state.evidences.filter(e => e.id !== id);
+  save();
+  renderAll();
+  toast('已删除 ' + id);
+}
+
+function openCert(id) {
+  const e = state.evidences.find(x => x.id === id);
+  if (!e) return;
+  let html = '<p><strong>编号：</strong>' + esc(e.id) + ' ｜ <strong>平台：</strong>' + esc(platName(e.platform)) + ' ｜ <strong>时间：</strong>' + esc(e.createdAt) + '</p>';
+  html += '<p style="margin-top:6px;"><strong>原文件 SHA-256：</strong><span class="mono">' + esc(e.hash) + '</span></p>';
+  if (e.sharded) {
+    html += '<p style="margin-top:6px;"><strong>Merkle Root：</strong><span class="mono">' + esc(e.merkleRoot) + '</span></p>';
+    html += '<div class="row" style="margin-top:10px;"><button class="btn btn-sm btn-primary" onclick="repairEv(\'' + e.id + '\')">🔧 一键修复重建</button></div>';
+    html += '<div class="shard-grid">' + e.chunks.map(c => {
+      const cls = c.status === 'ok' ? '' : (c.status === 'tampered' ? 'tampered' : 'missing');
+      return '<div class="shard-box ' + cls + '"><strong>Chunk #' + c.idx + '</strong> <span class="badge ' + (c.status === 'ok' ? 'b-ok' : 'b-err') + '">' + c.status + '</span><div class="stat-sub">' + esc(c.node) + '</div><div class="mono" style="margin:6px 0;">' + esc(c.cur || 'MISSING') + '</div><div class="row" style="margin:0;"><button class="btn btn-sm btn-ghost" onclick="simShard(\'' + e.id + '\',' + c.idx + ',\'tampered\')">模拟篡改</button><button class="btn btn-sm btn-ghost" onclick="simShard(\'' + e.id + '\',' + c.idx + ',\'missing\')">模拟丢失</button></div></div>';
+    }).join('') + '</div>';
+  } else {
+    html += '<p class="stat-sub" style="margin-top:10px;">该存证未启用碎片化，可在 PRO 增值中心开启。</p>';
+  }
+  document.getElementById('modal-title').textContent = e.title;
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+function simShard(evId, idx, status) {
+  const e = state.evidences.find(x => x.id === evId);
+  const c = e && e.chunks.find(x => x.idx === idx);
+  if (!c) return;
+  c.status = status;
+  c.cur = status === 'tampered' ? 'deadbeef' + c.orig.slice(8) : '';
+  save();
+  renderAll();
+  openCert(evId);
+  toast('已模拟 Chunk #' + idx + ' ' + status);
+}
+
+function repairEv(evId) {
+  const e = state.evidences.find(x => x.id === evId);
+  if (!e) return;
+  e.chunks.forEach(c => { c.status = 'ok'; c.cur = c.orig; });
+  e.merkleRoot = calcMerkle(e.chunks.map(c => c.orig));
+  save();
+  renderAll();
+  openCert(evId);
+  toast('分片已修复并重算 Merkle Root');
+}
+
+function setVerifyMode(m) {
+  document.getElementById('verify-a').style.display = m === 'a' ? 'block' : 'none';
+  document.getElementById('verify-b').style.display = m === 'b' ? 'block' : 'none';
+  document.getElementById('vm-a').className = 'btn ' + (m === 'a' ? 'btn-primary' : 'btn-ghost');
+  document.getElementById('vm-b').className = 'btn ' + (m === 'b' ? 'btn-primary' : 'btn-ghost');
+  if (m === 'b') renderVerifyB();
+}
+
+function renderVerifySelects() {
+  const all = state.evidences.map(e => '<option value="' + e.id + '">' + esc(e.id) + ' - ' + esc(e.title) + '</option>').join('');
+  document.getElementById('va-ev').innerHTML = all;
+  const sh = state.evidences.filter(e => e.sharded).map(e => '<option value="' + e.id + '">' + esc(e.id) + ' - ' + esc(e.title) + '</option>').join('');
+  document.getElementById('vb-ev').innerHTML = sh || '<option value="">暂无碎片化存证</option>';
+  renderVerifyB();
+}
+
+async function runVerifyA(ev) {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const id = document.getElementById('va-ev').value;
+  const e = state.evidences.find(x => x.id === id);
+  const h = await calcFileHash(f);
+  const ok = e && e.hash === h;
+  document.getElementById('va-res').innerHTML = '<div class="card" style="background:' + (ok ? '#ecfdf5' : '#fef2f2') + ';"><strong>' + (ok ? '✅ 核验通过：哈希一致' : '❌ 核验失败：哈希不匹配') + '</strong><div class="mono">待检：' + h + '</div><div class="mono">存证：' + (e ? e.hash : '-') + '</div></div>';
+}
+
+function renderVerifyB() {
+  const id = document.getElementById('vb-ev').value;
+  const e = state.evidences.find(x => x.id === id);
+  const box = document.getElementById('vb-res');
+  if (!e) { box.innerHTML = '<div class="stat-sub">请选择已碎片化存证</div>'; return; }
+  box.innerHTML = '<div class="shard-grid">' + e.chunks.map(c => {
+    const match = c.status === 'ok' && c.cur === c.orig;
+    return '<div class="shard-box ' + (match ? '' : 'tampered') + '"><strong>Chunk #' + c.idx + '</strong> ' + (match ? '<span class="badge b-ok">一致</span>' : '<span class="badge b-err">' + c.status + '</span>') + '<div class="mono">' + esc(c.cur || 'MISSING') + '</div></div>';
+  }).join('') + '</div>';
+}
+
+function runFullShardCheck() {
+  const id = document.getElementById('vb-ev').value;
+  const e = state.evidences.find(x => x.id === id);
+  if (!e) return;
+  const bad = e.chunks.filter(c => c.status !== 'ok' || c.cur !== c.orig);
+  renderVerifyB();
+  toast(bad.length ? '发现 ' + bad.length + ' 个异常分片' : '全量分片健康，Merkle 一致');
+}
+
+function repairSelectedShardEv() {
+  const id = document.getElementById('vb-ev').value;
+  if (!id) return;
+  repairEv(id);
+  renderVerifyB();
+}
+
+function addPlatform() {
+  const name = document.getElementById('np-name').value.trim();
+  const color = document.getElementById('np-color').value || '#0ea5e9';
+  if (!name) { toast('请输入平台名称'); return; }
+  state.platforms.push({ id: 'p_' + Date.now(), name, color });
+  document.getElementById('np-name').value = '';
+  save();
+  renderAll();
+  toast('已添加平台：' + name);
+}
+
+function renderPlatforms() {
+  document.getElementById('plat-list').innerHTML = state.platforms.map(p =>
+    '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + esc(p.color) + ';margin-right:8px;"></i><strong>' + esc(p.name) + '</strong></span><span class="mono">' + esc(p.id) + '</span></div>'
+  ).join('');
+}
+
+function renderReport() {
+  document.getElementById('rep-checks').innerHTML = state.evidences.map(e =>
+    '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" ' + (e.selected ? 'checked' : '') + ' onchange="toggleRep(\'' + e.id + '\',this.checked)">' + esc(e.id) + '</label>'
+  ).join('');
+  const list = state.evidences.filter(e => e.selected);
+  document.getElementById('rep-paper').innerHTML =
+    '<h2 style="margin-bottom:8px;">电子数据存证举证报告</h2><div class="stat-sub" style="margin-bottom:12px;">共纳入 ' + list.length + ' 项证据 · 生成时间 ' + new Date().toLocaleString('zh-CN') + '</div>' +
+    list.map(e => '<div style="border-top:1px solid var(--line);padding:10px 0;"><strong>' + esc(e.id) + ' · ' + esc(e.title) + '</strong>（' + esc(platName(e.platform)) + ' / ¥' + esc(e.amount) + '）<div class="mono">SHA-256: ' + esc(e.hash) + '</div>' + (e.sharded ? '<div class="mono">Merkle Root: ' + esc(e.merkleRoot) + '（' + e.chunks.length + ' 片）</div>' : '') + '</div>').join('');
+}
+
+function toggleRep(id, checked) {
+  const e = state.evidences.find(x => x.id === id);
+  if (e) { e.selected = checked; save(); renderReport(); }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  load();
+  updateViewport();
+  syncProUI();
+  setShardN(state.shardN);
+  renderAll();
+});
+window.addEventListener('resize', updateViewport);
+</script>
+</body>
+</html>
